@@ -30,3 +30,6 @@ credentials
 *.key
 
 .DS_Store
+.hypothesis/
+saida/
+out/
