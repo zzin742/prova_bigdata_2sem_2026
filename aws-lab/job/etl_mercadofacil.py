@@ -405,4 +405,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    codigo = main(sys.argv)
+    if "--JOB_NAME" not in sys.argv:
+        sys.exit(codigo)
