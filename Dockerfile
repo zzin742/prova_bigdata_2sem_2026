@@ -16,14 +16,13 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# JRE headless 17 (o Spark só precisa do runtime) e procps (os scripts do
-# Spark usam `ps`). Sem recomendados para manter a imagem pequena.
+# JDK headless 17 (inclui javac, jps, jstack etc., além do runtime) e procps
+# (os scripts do Spark usam `ps`). Sem recomendados para manter a imagem pequena.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openjdk-17-jre-headless procps \
+    && apt-get install -y --no-install-recommends openjdk-17-jdk-headless procps \
     && rm -rf /var/lib/apt/lists/* \
     # JAVA_HOME independente da arquitetura (amd64 ou arm64, ex.: Mac M1).
     && ln -s "$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" /opt/java
-
 ENV JAVA_HOME=/opt/java \
     SPARK_LOCAL_IP=127.0.0.1 \
     PYSPARK_PYTHON=python3 \
