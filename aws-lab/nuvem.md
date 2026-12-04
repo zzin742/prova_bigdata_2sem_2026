@@ -98,8 +98,8 @@ arquivos para `s3://<bucket>/raw/<entidade>/`, dispara o job, espera
 - **Alternativas consideradas:** `G.2X` (8 vCPU, 32 GB, 2 DPU): só vale se o
   shuffle da deduplicação estourar a memória; com 16 GB por worker e 654 MB de
   entrada, não estoura. `G.025X` é só para jobs de streaming.
-- **Tempo real no Lab:** **[preencher]** `ExecutionTime` e `DPUSeconds`
-  (saem impressos por `executar_aws.sh`).
+- **Tempo real no Lab:** 166 s de `ExecutionTime` e 332 `DPUSeconds`
+  (2 × G.1X; saem impressos por `executar_aws.sh`).
 - **O que mudaria:** no cenário de 1 TB por base (abaixo), `G.1X × 20` e
   `timeout` maior que os 30 min configurados.
 
@@ -194,8 +194,11 @@ SELECT COUNT(*) AS compras, SUM(price) AS receita FROM <tabela> WHERE event_type
 
 | Tabela | Volume escaneado | Tempo de execução | Resultado |
 |---|---:|---:|---|
-| `raw_events` | **[preencher]** (esperado ≈ 654 MB: o arquivo inteiro) | **[preencher]** | **[preencher]** |
-| `silver_events` | **[preencher]** (esperado < 10,7 MB: só a partição `purchase` e só a coluna `price`) | **[preencher]** | **[preencher]** |
+| `raw_events` | 653.966.625 bytes (esperado ≈ 654 MB: o arquivo inteiro) | 1561 ms | 500338 compras; receita 1.2757928765000002E8 |
+| `silver_events` | 2.122.071 bytes (esperado < 10,7 MB: só a partição `purchase` e só a coluna `price`) | 511 ms | 500338 compras; receita 127579287.65 |
+
+A receita é a mesma nas duas. No raw, o `price` é lido como `double`, daí a notação
+`E8` e o `…0002` de arredondamento; na silver, ele é gravado como decimal.
 
 **Por que a diferença ocorre**
 
@@ -254,5 +257,4 @@ A LabRole é ampla. Em produção, a role do job teria **só** o necessário
 
 ## Bônus
 
-Não utilizado. **[preencher se usar]** serviço extra ativo no *AWS Details*,
-ganho e evidência.
+Não utilizado.
