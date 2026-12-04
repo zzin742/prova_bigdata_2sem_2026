@@ -1,0 +1,71 @@
+// Desenho de arquitetura da plataforma de dados da MercadoFacil.
+// Fonte editável; para regerar o PNG:
+//   dot -Tpng -Gdpi=150 docs/img/arquitetura.dot -o docs/img/arquitetura.png
+digraph arquitetura {
+  rankdir=LR;
+  fontname="Helvetica"; fontsize=12;
+  node [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#999999", fontname="Helvetica", fontsize=10];
+  edge [color="#666666", fontname="Helvetica", fontsize=9];
+
+  subgraph cluster_origem {
+    label="Origem"; style="rounded,dashed"; color="#999999";
+    gerador [label="gerar_dados.py\n(seed 42)\nevents · products · reviews\ntitles · features", fillcolor="#f2f2f2"];
+  }
+
+  subgraph cluster_local {
+    label="LOCAL — container Docker (Python 3.10 + JDK 17 + Spark 3.5.1, sem rede)";
+    style="rounded"; color="#257de0"; fontcolor="#257de0";
+    amostra [label="data/amostra/\n(JSONL, JSON, Parquet, TXT)", fillcolor="#f2f2f2"];
+    subgraph cluster_ingestao {
+      label="Ingestão e processamento (./run.sh)"; style="rounded,dashed"; color="#999999";
+      wordcount [label="wordcount\nMapReduce (processos)"];
+      stream [label="stream\nStructured Streaming"];
+      nosql [label="nosql\ncoleção de documentos"];
+      rdd [label="rdd\nAPI RDD"];
+      sql [label="sql\nSpark SQL"];
+      ml [label="ml\nscikit-learn"];
+      nlp [label="nlp\nSpark ML + léxico"];
+    }
+    subgraph cluster_consumo_local {
+      label="Serviço e consumo"; style="rounded,dashed"; color="#999999";
+      dw [label="dw\nranking (janela SQL)"];
+      viz [label="viz\ndashboard_dataset.csv"];
+      pipeline [label="pipeline\npipeline_summary.json"];
+      api [label="api (HTTP :8000)\nThreadingHTTPServer"];
+    }
+    jobLocal [label="job ETL em modo local\n(volume pequeno + registros sujos)", fillcolor="#f2f2f2"];
+  }
+
+  subgraph cluster_aws {
+    label="NUVEM — AWS Academy Learner Lab (us-east-1, LabRole) — Terraform aws 5.31.0";
+    style="rounded"; color="#e07b00"; fontcolor="#e07b00";
+    raw [label="S3 raw/\nJSONL/JSON como chegou"];
+    glue [label="Glue Job (glueetl 4.0)\nG.1X × N workers"];
+    silver [label="S3 silver/\nParquet tipado\nevents por event_type"];
+    quarentena [label="S3 quarentena/\nregistro + motivo"];
+    gold [label="S3 gold/\nreceita_por_categoria · funil\nvendas_mensais · avaliações"];
+    crawler [label="Glue Crawler\n→ Data Catalog"];
+    athena [label="Athena\n(gold; raw × silver)"];
+    cfn [label="CloudFormation stack\n(AWS::S3::Bucket privado)", fillcolor="#f2f2f2"];
+  }
+
+  analista [label="Analista / dashboard\ncliente HTTP", shape=ellipse, fillcolor="#f2f2f2"];
+
+  gerador -> amostra [label="modo amostra"];
+  gerador -> raw [label="modo escala\naws s3 cp"];
+  amostra -> {wordcount stream nosql rdd sql ml nlp};
+  sql -> dw [label="revenue_by_category.csv"];
+  dw -> viz [label="top_categories.csv"];
+  {stream nosql rdd dw ml nlp} -> pipeline;
+  {sql dw viz pipeline} -> api [label="arquivos lidos\nna inicialização"];
+  api -> analista [label="GET JSON"];
+  jobLocal -> glue [label="mesmo script", style=dashed];
+  cfn -> raw [style=dotted, arrowhead=none];
+  raw -> glue -> silver;
+  glue -> quarentena [label="rejeitados"];
+  silver -> gold [label="agregações"];
+  gold -> crawler -> athena;
+  raw -> athena [style=dashed, label="comparação\nde organização física"];
+  silver -> athena [style=dashed];
+  athena -> analista [label="SQL"];
+}
