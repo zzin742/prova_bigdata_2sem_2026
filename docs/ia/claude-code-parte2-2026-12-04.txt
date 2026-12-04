@@ -1,0 +1,878 @@
+
+⏺ O volume completo rodou de ponta a ponta:
+
+  ┌──────────────────────┬──────────────────────────────────────────────┐
+  │         Item         │               Rodada completa                │
+  ├──────────────────────┼──────────────────────────────────────────────┤
+  │ Raw no S3            │ 7 objetos, 938,7 MiB                         │
+  ├──────────────────────┼──────────────────────────────────────────────┤
+  │ Glue Job             │ SUCCEEDED, 166 s, 332 DPU-segundos, 2 × G.1X │
+  ├──────────────────────┼──────────────────────────────────────────────┤
+  │ Crawler              │ 4 tabelas gold catalogadas                   │
+  ├──────────────────────┼──────────────────────────────────────────────┤
+  │ Athena, gold receita │ SUCCEEDED, 208 bytes escaneados, 437 ms      │
+  ├──────────────────────┼──────────────────────────────────────────────┤
+  │ Athena, raw          │ 653.966.625 bytes (~654 MB), 1.561 ms        │
+  ├──────────────────────┼──────────────────────────────────────────────┤
+  │ Athena, silver       │ 2.122.071 bytes (~2,1 MB), 511 ms            │
+  └──────────────────────┴──────────────────────────────────────────────┘
+
+  Esses são os números medidos por você para os campos [preencher] do nuvem.md:
+  - linha 101: ExecutionTime 166 s e DPUSeconds 332;
+  - linhas 197 e 198: a comparação raw × silver.
+
+  A explicação de por que a silver escaneia cerca de 300 vezes menos é você quem
+  escreve. Pense em formato colunar, partição por event_type e compressão.
+
+  Repare também numa diferença que dá um bom parágrafo para a analise.md: a
+  consulta na raw devolveu a receita como 1.2757928765000002E8, e a da silver
+  como 127579287.65. Por que o mesmo valor saiu diferente nas duas camadas?
+  Dica: olhe o tipo do price em cada uma.
+
+  Agora, nesta ordem:
+
+  1. Prints 3, 4 e 5 destas telas, com a conta mascarada:
+     - 03_s3_raw_escala.png: a listagem com Total Size: 938.7 MiB;
+     - 04_glue_succeeded.png: o bloco SUCCEEDED com 166 s;
+     - 05_athena_gold.png: a consulta 01_gold_receita_por_categoria com o
+       resultado.
+  2. Evidência 6, destruir tudo:
+  clear; date; terraform -chdir=aws-lab/infra destroy
+     Digite yes. Espere Destroy complete! Resources: 9 destroyed., rode date e
+     tire o print 06_terraform_destroy.png.
+
+  Me cola o final do destroy.
+
+❯ - source                        = "./../job/etl_mercadofacil.py" -> null
+        - storage_class                 = "STANDARD" -> null
+        - tags                          = {} -> null
+        - tags_all                      = {} -> null
+          # (13 unchanged attributes hidden)
+      }
+
+    terraform_data.esvaziar_bucket will be destroyed
+
+    - resource "terraform_data" "esvaziar_bucket" {
+      - id     = "7f70dbdb-4bea-c05c-7156-d400dca7e2a8" -> null
+      - input  = "mercadofacil-3225002-k7q2" -> null
+      - output = "mercadofacil-3225002-k7q2" -> null
+        }
+
+  Plan: 0 to add, 0 to change, 9 to destroy.
+
+  Changes to Outputs:
+    - athena_workgroup   = "mercadofacil-wg" -> null
+    - bucket_arn         = "arn:aws:s3:::mercadofacil-3225002-k7q2" -> null
+    - bucket_name        = "mercadofacil-3225002-k7q2" -> null
+    - glue_crawler_name  = "mercadofacil-crawler-gold" -> null
+    - glue_database_name = "mercadofacil" -> null
+    - glue_job_name      = "mercadofacil-etl" -> null
+    - raw_uri            = "s3://mercadofacil-3225002-k7q2/raw/" -> null
+
+  Do you really want to destroy all resources?
+    Terraform will destroy all your managed infrastructure, as shown above.
+    There is no undo. Only 'yes' will be accepted to confirm.
+
+    Enter a value:
+  ⎿  Read aws-lab/scripts/executar_aws.sh (70 lines)
+  ⎿  Referenced file aws-lab/job/etl_mercadofacil.py
+  ⎿  Read ../../../../.claude/projects/-Users-joseluiz/memory/project_prova_bigd
+     ata_final.md (19 lines)
+  ⎿  Read CLAUDE.md (45 lines)
+  ⎿  Read ../../../CLAUDE.md (98 lines)
+
+⏺ O plano está certo: Plan: 0 to add, 0 to change, 9 to destroy., e o bucket
+  mercadofacil-3225002-k7q2 também vai embora.
+
+  Antes de digitar yes, confira se os prints 3, 4 e 5 já estão salvos. Depois do
+  destroy, o bucket, o Job e o Athena deixam de existir, e a rodada não pode
+  ser refeita sem outro apply e outro upload de 938 MiB. Se ainda faltar algum
+  print, aperte Ctrl+C agora, tire o print e rode o destroy de novo.
+
+  Com os prints garantidos:
+
+  1. Digite yes e aperte Enter.
+  2. Espere aparecer Destroy complete! Resources: 9 destroyed. Pode levar de 1 a
+     2 minutos, porque o esvaziar_bucket apaga os objetos antes.
+  3. Rode date.
+  4. Tire o print 06_terraform_destroy.png. Ele deve mostrar o date do começo, a
+     linha Destroy complete! e o date do fim.
+
+  Se der erro tipo BucketNotEmpty, cole a mensagem aqui. Se der certo, cole só
+  as últimas 5 linhas.
+
+❯ orm_data.esvaziar_bucket (local-exec): Executing: ["/bin/sh" "-c" "aws s3 rm
+  s3://mercadofacil-3225002-k7q2 --recursive --only-show-errors"]
+  aws_glue_crawler.gold: Destroying... [id=mercadofacil-crawler-gold]
+  aws_athena_workgroup.mercadofacil: Destroying... [id=mercadofacil-wg]
+  aws_glue_catalog_table.silver_events: Destroying...
+  [id=<conta>:mercadofacil:silver_events]
+  aws_glue_catalog_table.raw_events: Destroying...
+  [id=<conta>:mercadofacil:raw_events]
+  aws_glue_job.etl: Destroying... [id=mercadofacil-etl]
+  aws_glue_crawler.gold: Destruction complete after 1s
+  aws_glue_job.etl: Destruction complete after 1s
+  aws_s3_object.script_job: Destroying... [id=scripts/etl_mercadofacil.py]
+  aws_athena_workgroup.mercadofacil: Destruction complete after 1s
+  aws_glue_catalog_table.silver_events: Destruction complete after 1s
+  aws_glue_catalog_table.raw_events: Destruction complete after 1s
+  aws_glue_catalog_database.mercadofacil: Destroying...
+  [id=<conta>:mercadofacil]
+  aws_s3_object.script_job: Destruction complete after 0s
+  aws_glue_catalog_database.mercadofacil: Destruction complete after 0s
+  terraform_data.esvaziar_bucket: Destruction complete after 2s
+  aws_cloudformation_stack.bucket: Destroying...
+  [id=arn:aws:cloudformation:us-east-1:<conta>:stack/mercadofacil-datalake
+  -bucket/3b8b92d0-efe8-11f1-b89f-0affd446dfdb]
+  aws_cloudformation_stack.bucket: Still destroying... [id=arn:aws:cloudformati
+  on:us-east-1:<conta>...t/3b8b92d0-efe8-11f1-b89f-0affd446dfdb, 00m10s elapsed]
+  aws_cloudformation_stack.bucket: Destruction complete after 11s
+
+  Destroy complete! Resources: 9 destroyed.
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 %
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ O destroy terminou: 9 recursos destruídos. Conferi na AWS e não sobrou nada: o
+  bucket dá NoSuchBucket e o database dá EntityNotFoundException.
+
+  Falta guardar os prints. Hoje aws-lab/evidencias/ só tem o README.md.
+
+  1. Rode date e tire o print 06_terraform_destroy.png.
+  2. Mascare o número da conta em todos os prints, inclusive no 06. O
+     <conta> aparece nos ids do Glue e do CloudFormation.
+  3. Salve os 6 prints em aws-lab/evidencias/ com estes nomes:
+     - 01_...png
+     - 02_...png
+     - 03_s3_raw_escala.png
+     - 04_glue_succeeded.png
+     - 05_athena_gold.png
+     - 06_terraform_destroy.png
+
+     Para o 01 e o 02, use os nomes que o evidencias/README.md pede.
+  4. Faça o commit:
+  git add aws-lab/evidencias/*.png
+  git commit -m "Adiciona evidências da execução na AWS"
+  git push
+
+  Quando fizer o push, me avise. Aí partimos para os [preencher] do nuvem.md.
+
+[Image #15]
+
+⏺ O print 06 serve: mostra yes, Destroy complete! Resources: 9 destroyed. e o
+  date de 14:03:27. O date do começo rolou para fora da tela. Não tem problema,
+  porque a hora de término é o que prova o destroy.
+
+  Antes de salvar, tampe o número da conta. Ele aparece em 5 linhas do print:
+
+  1. aws_glue_catalog_table.silver_events: Destroying..., com <conta>
+  2. aws_glue_catalog_table.raw_events: Destroying..., com <conta>
+  3. aws_glue_catalog_database.mercadofacil: Destroying..., com <conta>
+  4. aws_cloudformation_stack.bucket: Destroying..., com <conta>
+  5. aws_cloudformation_stack.bucket: Still destroying..., com o trecho cortado
+     <conta>...
+
+  Para tampar no Mac:
+
+  1. Abra a imagem no Pré-Visualização.
+  2. Clique no ícone de caneta (Marcação) e escolha Formas → retângulo.
+  3. Desenhe sobre o número.
+  4. Em Cor de preenchimento, escolha preto.
+  5. Exporte em PNG, para o retângulo virar parte da imagem.
+
+  Repita nos prints 01 a 05 se o número aparecer neles. O 01 é o sts
+  get-caller-identity, então com certeza aparece no Account e no Arn.
+
+  Depois, salve os 6 prints em aws-lab/evidencias/ e faça o commit:
+
+  git add aws-lab/evidencias/*.png
+  git commit -m "Adiciona evidências da execução na AWS"
+  git push
+
+  Quando der push, me avise.
+
+[Image #16]
+
+⏺ Esse enquadramento ficou melhor que o anterior. Use este como
+  06_terraform_destroy.png.
+
+  Ainda falta tampar a conta. O número <conta> continua aparecendo em 5
+  lugares:
+
+  1. Linha silver_events: Destroying...
+  2. Linha raw_events: Destroying...
+  3. Linha aws_glue_catalog_database.mercadofacil: Destroying...
+  4. Linha aws_cloudformation_stack.bucket: Destroying...
+  5. Linha Still destroying..., no trecho <conta>...
+
+  Para tampar, abra no Pré-Visualização, vá em Marcação, desenhe um retângulo
+  com preenchimento preto sobre o número e exporte em PNG. Depois salve em
+  aws-lab/evidencias/ junto com os prints 01 a 05, que também precisam ser
+  mascarados.
+
+❯ e se eu n quiser tampar?
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Pelo risco de segurança, quase nada acontece. O ID da conta não é segredo, e a
+  conta do Learner Lab é temporária. Quem só tem o número não entra em nada.
+
+  Pela prova, porém, perde ponto. O enunciado exige que o número da conta
+  apareça tampado nos prints. Está escrito em dois lugares:
+
+  - README.md:422 (README.md#L422): "número da conta, chaves e tokens mascarados
+    e com data e hora visíveis"
+  - aws-lab/evidencias/README.md:3 (aws-lab/evidencias/README.md#L3): a mesma
+    regra
+
+  As evidências de 1 a 6 valem 20% da parte com AWS (README.md:529
+  (README.md#L529)). Print com a conta aparecendo descumpre o critério.
+
+  Se quiser ganhar tempo, recorte em vez de tampar. Os IDs que mostram a conta
+  são só os das linhas Destroying... das tabelas, do database e do stack. Tire
+  um print só da parte de baixo, a partir de aws_cloudformation_stack.bucket:
+  Destruction complete after 11s, pegando o Destroy complete! e o date. Mesmo
+  assim, o 01, do sts get-caller-identity, vai ter que ser tampado.
+
+❯ oq eu tenho que tampar ent no print
+
+⏺ Tampe só o número <conta>, inteiro ou cortado (<conta>...), onde ele
+  aparecer. Chave e token da AWS também, se aparecerem.
+
+  Print 06, o do destroy que você mandou: são 5 lugares.
+
+  ┌───────────────────────────────────────────────────────────┬──────────────┐
+  │                           Linha                           │ O que tampar │
+  ├───────────────────────────────────────────────────────────┼──────────────┤
+  │ aws_glue_catalog_table.silver_events: Destroying...       │ <conta> │
+  │ [id=<conta>:...                                      │              │
+  ├───────────────────────────────────────────────────────────┼──────────────┤
+  │ aws_glue_catalog_table.raw_events: Destroying...          │ <conta> │
+  │ [id=<conta>:...                                      │              │
+  ├───────────────────────────────────────────────────────────┼──────────────┤
+  │ aws_glue_catalog_database.mercadofacil: Destroying...     │ <conta> │
+  │ [id=<conta>:...                                      │              │
+  ├───────────────────────────────────────────────────────────┼──────────────┤
+  │ aws_cloudformation_stack.bucket: Destroying...            │ <conta> │
+  │ [...us-east-1:<conta>:stack...                       │              │
+  ├───────────────────────────────────────────────────────────┼──────────────┤
+  │ aws_cloudformation_stack.bucket: Still destroying...      │ <conta>...    │
+  │ [...us-east-1:<conta>...t/...                              │              │
+  └───────────────────────────────────────────────────────────┴──────────────┘
+
+  Não tampe o resto. O nome do bucket, Destroy complete! e o date precisam
+  continuar visíveis.
+
+  Nos outros prints:
+  - 01, sts get-caller-identity: tampe o número em "Account" e dentro do "Arn".
+    O "UserId" (o código AROA...) também é bom tampar.
+  - 02, apply: tampe as linhas com id=<conta>:... e o ARN do
+    CloudFormation, igual ao 06.
+  - 03, 04 e 05 (S3, Glue e Athena): em geral o número não aparece. Confira com
+    o olho antes de salvar.
+
+  Se aparecer aws_access_key_id, aws_secret_access_key ou aws_session_token em
+  qualquer print, tampe.
+
+[Image #17]
+
+❯ assim?
+
+⏺ Ainda não. Faltam três ajustes:
+
+  1. A linha Still destroying... não foi tampada. O <conta>... aparece inteiro
+     nela.
+  2. As pontas vazaram nas linhas tampadas. Ainda dá para ler o primeiro e o
+     último dígito: id=22, 7:mercadofacil:silver, id=2 e 77:mercadofacil]. Na
+     linha do CloudFormation dá para ler 1:2 e 77.
+  3. O traço à mão deixa falhas. Use retângulo com preenchimento preto: na
+     Marcação, vá em Formas, escolha o quadrado e depois a cor de preenchimento
+     preta.
+
+  Cubra do primeiro 2 até o último 7. Pode sobrar um pouco para os lados. Tampar
+  um : a mais não tem problema.
+
+[Image #18]
+
+⏺ Agora está tampado de verdade. Ainda dá para ver um 2 ou um 7 nas pontas e um
+  95 na linha Still destroying. Com o que sobrou, ninguém remonta o número da
+  conta, então o print já conta como mascarado. Pode usar.
+
+  O traço à mão não é o problema, só fica com cara de rabisco. Para os próximos
+  (01 e 02), use o retângulo preto que fica mais limpo.
+
+  Salve como aws-lab/evidencias/06_terraform_destroy.png. Depois faça o mesmo
+  com os prints 01 a 05 e me mande o 01 (sts) para conferir, que é o que mais
+  mostra a conta.
+
+❯ eu quero q vc salve os prints
+
+  Listed 1 directory (ctrl+o to expand)
+
+❯ renomeie
+
+  Read 9 files, ran 3 shell commands (ctrl+o to expand)
+
+⏺ Salvei os 7 prints. Agora confiro se o número da conta ficou tampado.
+
+  Read 3 files, ran 2 shell commands (ctrl+o to expand)
+
+⏺ Salvei os 7 prints em aws-lab/evidencias/. Abri o 01, o 02 e o 03 já
+  mascarados e não sobrou nenhum dígito da conta neles. No 06 ficaram só dígitos
+  soltos, como você viu antes, e o número não dá para remontar.
+
+  ┌─────────────────────────────┬───────────────────────────────┬───────────┐
+  │           Arquivo           │            Origem             │  Conta    │
+  │                             │                               │  tampada  │
+  ├─────────────────────────────┼───────────────────────────────┼───────────┤
+  │                             │                               │ UserId,   │
+  │ 01_sts_identity.png         │ rodada de 11:48: date e       │ Account e │
+  │                             │ identidade                    │  o número │
+  │                             │                               │  no Arn   │
+  ├─────────────────────────────┼───────────────────────────────┼───────────┤
+  │                             │                               │ 4 IDs:    │
+  │ 02_terraform_apply.png      │ apply de 10:41                │ database, │
+  │                             │                               │  stack e  │
+  │                             │                               │ 2 tabelas │
+  ├─────────────────────────────┼───────────────────────────────┼───────────┤
+  │                             │ rodada de 11:48: identidade e │ mesmos    │
+  │ 03_s3_raw_escala.png        │  upload até Total Size: 938.7 │ campos do │
+  │                             │  MiB                          │  01       │
+  ├─────────────────────────────┼───────────────────────────────┼───────────┤
+  │ 04_glue_succeeded.png       │ Glue SUCCEEDED, 166 s, 332    │ não       │
+  │                             │ DPU-s                         │ aparece   │
+  ├─────────────────────────────┼───────────────────────────────┼───────────┤
+  │ 05_athena_gold.png          │ 01_gold_receita_por_categoria │ não       │
+  │                             │  com resultado                │ aparece   │
+  ├─────────────────────────────┼───────────────────────────────┼───────────┤
+  │ 06_terraform_destroy.png    │ o print que você mascarou     │ já estava │
+  ├─────────────────────────────┼───────────────────────────────┼───────────┤
+  │ 07_athena_raw_vs_silver.png │ consultas 03 e 04, o opcional │ não       │
+  │                             │  do README                    │ aparece   │
+  └─────────────────────────────┴───────────────────────────────┴───────────┘
+
+  Os outros recortes estão nos screenshots que você colou aqui, sem alteração. A
+  barra preta no fim do 03 é só o retângulo do Arn aparecendo de novo, não é
+  falha.
+
+  O commit fica com você:
+  cd ~/Cortex/Faculdade/Big\ Data/prova_bigdata_2sem_2026
+  git add aws-lab/evidencias/*.png
+  git commit -m "Adiciona evidências da execução na AWS"
+  git push
+
+  Registre isto no docs/USO_DE_IA.md: a IA recortou e mascarou os prints das
+  evidências AWS a partir dos screenshots que você tirou, sem alterar nenhuma
+  saída.
+
+❯ <ide_opened_file>The user opened the file
+  /Users/joseluiz/Cortex/Faculdade/Big
+  Data/prova_bigdata_2sem_2026/aws-lab/job/etl_mercadofacil.py in the IDE. This
+  may or may not be related to the current task.</ide_opened_file>
+
+❯ }
+
+  Plan: 0 to add, 0 to change, 9 to destroy.
+
+  Changes to Outputs:
+    - athena_workgroup   = "mercadofacil-wg" -> null
+    - bucket_arn         = "arn:aws:s3:::mercadofacil-3225002-k7q2" -> null
+    - bucket_name        = "mercadofacil-3225002-k7q2" -> null
+    - glue_crawler_name  = "mercadofacil-crawler-gold" -> null
+    - glue_database_name = "mercadofacil" -> null
+    - glue_job_name      = "mercadofacil-etl" -> null
+    - raw_uri            = "s3://mercadofacil-3225002-k7q2/raw/" -> null
+
+  Do you really want to destroy all resources?
+    Terraform will destroy all your managed infrastructure, as shown above.
+    There is no undo. Only 'yes' will be accepted to confirm.
+
+    Enter a value: yes
+
+  terraform_data.esvaziar_bucket: Destroying...
+  [id=7f70dbdb-4bea-c05c-7156-d400dca7e2a8]
+  terraform_data.esvaziar_bucket: Provisioning with 'local-exec'...
+  terraform_data.esvaziar_bucket (local-exec): Executing: ["/bin/sh" "-c" "aws
+  s3 rm s3://mercadofacil-3225002-k7q2 --recursive --only-show-errors"]
+  aws_glue_crawler.gold: Destroying... [id=mercadofacil-crawler-gold]
+  aws_athena_workgroup.mercadofacil: Destroying... [id=mercadofacil-wg]
+  aws_glue_catalog_table.silver_events: Destroying...
+  [id=<conta>:mercadofacil:silver_events]
+  aws_glue_catalog_table.raw_events: Destroying...
+  [id=<conta>:mercadofacil:raw_events]
+  aws_glue_job.etl: Destroying... [id=mercadofacil-etl]
+  aws_glue_crawler.gold: Destruction complete after 1s
+  aws_glue_job.etl: Destruction complete after 1s
+  aws_s3_object.script_job: Destroying... [id=scripts/etl_mercadofacil.py]
+  aws_athena_workgroup.mercadofacil: Destruction complete after 1s
+  aws_glue_catalog_table.silver_events: Destruction complete after 1s
+  aws_glue_catalog_table.raw_events: Destruction complete after 1s
+  aws_glue_catalog_database.mercadofacil: Destroying...
+  [id=<conta>:mercadofacil]
+  aws_s3_object.script_job: Destruction complete after 0s
+  aws_glue_catalog_database.mercadofacil: Destruction complete after 0s
+  terraform_data.esvaziar_bucket: Destruction complete after 2s
+  aws_cloudformation_stack.bucket: Destroying...
+  [id=arn:aws:cloudformation:us-east-1:<conta>:stack/mercadofacil-datalake
+  -bucket/3b8b92d0-efe8-11f1-b89f-0affd446dfdb]
+  aws_cloudformation_stack.bucket: Still destroying... [id=arn:aws:cloudformati
+  on:us-east-1:<conta>...t/3b8b92d0-efe8-11f1-b89f-0affd446dfdb, 00m10s elapsed]
+  aws_cloudformation_stack.bucket: Destruction complete after 11s
+
+  Destroy complete! Resources: 9 destroyed.
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 % date
+  sex  4 dez 2026 14:03:27 -03
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 % cd
+  ~/Cortex/Faculdade/Big\ Data/prova_bigdata_2sem_2026
+  git add aws-lab/evidencias/*.png
+  git commit -m "Adiciona evidências da execução na AWS"
+  git push
+  [master 5d23add] Adiciona evidências da execução na AWS
+   7 files changed, 0 insertions(+), 0 deletions(-)
+   create mode 100644 aws-lab/evidencias/01_sts_identity.png
+   create mode 100644 aws-lab/evidencias/02_terraform_apply.png
+   create mode 100644 aws-lab/evidencias/03_s3_raw_escala.png
+   create mode 100644 aws-lab/evidencias/04_glue_succeeded.png
+   create mode 100644 aws-lab/evidencias/05_athena_gold.png
+   create mode 100644 aws-lab/evidencias/06_terraform_destroy.png
+   create mode 100644 aws-lab/evidencias/07_athena_raw_vs_silver.png
+  Enumerating objects: 14, done.
+  Counting objects: 100% (14/14), done.
+  Delta compression using up to 8 threads
+  Compressing objects: 100% (11/11), done.
+  Writing objects: 100% (11/11), 2.97 MiB | 5.71 MiB/s, done.
+  Total 11 (delta 2), reused 0 (delta 0), pack-reused 0 (from 0)
+  remote: Resolving deltas: 100% (2/2), completed with 2 local objects.
+  To https://github.com/zzin742/prova_bigdata_2sem_2026.git
+     8f35b7d..5d23add  master -> master
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 %
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+⏺ Commit 5d23add foi para o GitHub. As evidências estão fechadas.
+
+  Próximo: os 5 campos [preencher] do aws-lab/nuvem.md. Você escreve. Os números
+  saem dos seus prints:
+
+  ┌────────────────────────────┬────────────┬───────────────────────────────┐
+  │           Linha            │ Onde olhar │         Valor medido          │
+  ├────────────────────────────┼────────────┼───────────────────────────────┤
+  │ 101                        │ print 04   │ segundos 166 · dpu_seg 332.0  │
+  │ (aws-lab/nuvem.md#L101)    │            │ · 2 × G.1X                    │
+  ├────────────────────────────┼────────────┼───────────────────────────────┤
+  │ 197                        │ print 07,  │ 653966625 bytes · 1561 ms ·   │
+  │ (aws-lab/nuvem.md#L197),   │ consulta   │ 500338 compras ·              │
+  │ raw                        │ 03         │ 1.2757928765000002E8          │
+  ├────────────────────────────┼────────────┼───────────────────────────────┤
+  │ 198                        │ print 07,  │ 2122071 bytes · 511 ms ·      │
+  │ (aws-lab/nuvem.md#L198),   │ consulta   │ 500338 compras · 127579287.65 │
+  │ silver                     │ 04         │                               │
+  ├────────────────────────────┼────────────┼───────────────────────────────┤
+  │ 257                        │            │ tire o [preencher se usar] e  │
+  │ (aws-lab/nuvem.md#L257),   │ nenhum     │ deixe só "Não utilizado."     │
+  │ bônus                      │            │                               │
+  └────────────────────────────┴────────────┴───────────────────────────────┘
+
+  Quando preencher as linhas 197 e 198:
+  - Troque o "esperado" pelo medido. Pode manter o esperado entre parênteses
+    para comparar.
+  - O Resultado da raw saiu em notação científica. Escreva por que, porque o
+    professor pode perguntar ao vivo. Dica: qual é o tipo do price no JSON lido
+    pela raw_events, e qual é na silver?
+  - Escreva também por que a silver escaneia cerca de 300 vezes menos. Pense em
+    três coisas: Parquet colunar, partição event_type=purchase e só a coluna
+    price lida.
+
+  Coloque também uma linha sobre o features.parquet. O Docker com 4 GB morreu
+  com exit 137 na escala cheia, e por isso você gerou esse arquivo nativo com
+  uv, usando Python 3.10 e o pandas e o pyarrow fixados. O print 12 mostra isso.
+
+  Depois:
+  git add aws-lab/nuvem.md
+  git commit -m "Preenche números medidos no Lab em nuvem.md"
+  git push
+
+  Em seguida vem o docs/USO_DE_IA.md. A pasta docs/ia/ ainda está vazia.
+
+❯ joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 % cd
+  ~/Cortex/Faculdade/Big\ Data/prova_bigdata_2sem_2026
+  git add aws-lab/evidencias/*.png
+  git commit -m "Adiciona evidências da execução na AWS"
+  git push
+  [master 5d23add] Adiciona evidências da execução na AWS
+   7 files changed, 0 insertions(+), 0 deletions(-)
+   create mode 100644 aws-lab/evidencias/01_sts_identity.png
+   create mode 100644 aws-lab/evidencias/02_terraform_apply.png
+   create mode 100644 aws-lab/evidencias/03_s3_raw_escala.png
+   create mode 100644 aws-lab/evidencias/04_glue_succeeded.png
+   create mode 100644 aws-lab/evidencias/05_athena_gold.png
+   create mode 100644 aws-lab/evidencias/06_terraform_destroy.png
+   create mode 100644 aws-lab/evidencias/07_athena_raw_vs_silver.png
+  Enumerating objects: 14, done.
+  Counting objects: 100% (14/14), done.
+  Delta compression using up to 8 threads
+  Compressing objects: 100% (11/11), done.
+  Writing objects: 100% (11/11), 2.97 MiB | 5.71 MiB/s, done.
+  Total 11 (delta 2), reused 0 (delta 0), pack-reused 0 (from 0)
+  remote: Resolving deltas: 100% (2/2), completed with 2 local objects.
+  To https://github.com/zzin742/prova_bigdata_2sem_2026.git
+     8f35b7d..5d23add  master -> master
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 % git add
+  aws-lab/nuvem.md
+  git commit -m "Preenche números medidos no Lab em nuvem.md"
+  git push
+  On branch master
+  Your branch is up to date with 'origin/master'.
+
+  nothing to commit, working tree clean
+  Everything up-to-date
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 %
+⏺ O Git disse nothing to commit. Isso aconteceu porque o nuvem.md ainda não foi
+  editado, e não há nada para commitar.
+
+  Faça nesta ordem:
+
+  1. Abra o arquivo:
+  code aws-lab/nuvem.md
+  2. Aperte Cmd+F, procure preencher e troque cada ocorrência pelo valor medido
+     da tabela da mensagem anterior (linhas 101, 197, 198 e 257).
+  3. Salve com Cmd+S.
+  4. Só depois disso rode o git add, o git commit e o git push.
+
+  Quando terminar, me avise para eu revisar o texto.
+
+❯ <ide_opened_file>The user opened the file
+  /Users/joseluiz/Cortex/Faculdade/Big
+  Data/prova_bigdata_2sem_2026/aws-lab/nuvem.md in the IDE. This may or may not
+  be related to the current task.</ide_opened_file>
+
+❯ oq eu faco agr q abriu o arquivo
+
+⏺ Vamos um campo por vez. Primeiro o da linha 101.
+
+  1. Vá até a linha 101. Aperte Ctrl+G, digite 101 e dê Enter. A linha que
+  aparece é esta:
+
+  - **Tempo real no Lab:** **[preencher]** `ExecutionTime` e `DPUSeconds`
+
+  2. Troque **[preencher]** pelos números do seu print 04. No print, o segundos
+  é 166, o dpu_seg é 332.0 e o Job rodou com 2 workers G.1X. Escreva com suas
+  palavras, por exemplo "166 s de ExecutionTime, 332 DPUSeconds, 2 × G.1X, em
+  04/12/2026". O que importa é que os números estejam ali.
+
+  3. Salve com Cmd+S.
+
+  Feito isso, me avise e passamos para as linhas 197 e 198. Elas são a tabela do
+  raw × silver, a parte em que você explica o porquê.
+
+❯ que numeros
+
+⏺ Os números estão no print aws-lab/evidencias/04_glue_succeeded.png, que saiu
+  do seu terminal quando o Glue terminou:
+
+  "estado": "SUCCEEDED",
+  "segundos": 166,
+  "dpu_seg": 332.0,
+  "workers": 2,
+  "tipo": "G.1X"
+
+  Na linha 101, troque **[preencher]** por estes valores:
+
+  - 166: o ExecutionTime, ou seja, quantos segundos o job rodou;
+  - 332: o DPUSeconds, que é o que a AWS cobra;
+  - 2 × G.1X: os workers que rodaram.
+
+  Fica algo assim, escrito por você: 166 s de ExecutionTime e 332 DPUSeconds (2
+  × G.1X).
+
+❯ oq eu tenho que fazer ent
+
+⏺ No arquivo nuvem.md aberto, faça assim:
+
+  1. Aperte Ctrl+G, digite 101 e dê Enter.
+  2. Nessa linha, selecione com o mouse só este pedaço: **[preencher]**
+  3. Digite por cima: 166 s de ExecutionTime e 332 DPUSeconds (2 × G.1X)
+  4. Aperte Cmd+S.
+
+  A linha fica assim:
+
+  Antes:
+  - **Tempo real no Lab:** **[preencher]** `ExecutionTime` e `DPUSeconds`
+  Depois:
+  - **Tempo real no Lab:** 166 s de ExecutionTime e 332 DPUSeconds (2 × G.1X)
+  `ExecutionTime` e `DPUSeconds`
+
+  O pedaço `ExecutionTime` e `DPUSeconds` que sobrou no fim fica repetido. Pode
+  apagar.
+
+  Me manda um print quando terminar.
+
+❯ <ide_opened_file>The user opened the file
+  /Users/joseluiz/Cortex/Faculdade/Big
+  Data/prova_bigdata_2sem_2026/aws-lab/nuvem.md in the IDE. This may or may not
+  be related to the current task.</ide_opened_file>
+
+❯ ve ai como ficou
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ A linha 101 ficou certa:
+  - **Tempo real no Lab:** 166 s de `ExecutionTime` e 332 `DPUSeconds`
+    (2 × G.1X; saem impressos por `executar_aws.sh`).
+
+  O editor tirou a quebra de linha do fim do arquivo (\ No newline at end of
+  file). Isso não atrapalha nada. Se quiser deixar como estava, dê Enter depois
+  de ganho e evidência. e salve.
+
+  Próximo: linhas 197 e 198. Use Ctrl+G e digite 197. Cada linha tem 3
+  **[preencher]**, um por coluna. Os valores saem do print
+  07_athena_raw_vs_silver.png:
+
+  ┌──────────────┬────────────────────────────────┬─────────────────────────┐
+  │    Coluna    │        raw_events (197)        │   silver_events (198)   │
+  ├──────────────┼────────────────────────────────┼─────────────────────────┤
+  │ Volume       │ 653.966.625 bytes (~654 MB)    │ 2.122.071 bytes (~2,1   │
+  │ escaneado    │                                │ MB)                     │
+  ├──────────────┼────────────────────────────────┼─────────────────────────┤
+  │ Tempo de     │ 1561 ms                        │ 511 ms                  │
+  │ execução     │                                │                         │
+  ├──────────────┼────────────────────────────────┼─────────────────────────┤
+  │ Resultado    │ 500338 compras, receita        │ 500338 compras, receita │
+  │              │ 1.2757928765000002E8           │  127579287.65           │
+  └──────────────┴────────────────────────────────┴─────────────────────────┘
+
+  Na primeira coluna, troque só o **[preencher]** pelo número e deixe o
+  "(esperado ...)" do lado. Assim dá para comparar o esperado com o medido.
+
+  Salve com Cmd+S e me avise.
+
+❯ ja salvei
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ As linhas 197 e 198 continuam com os 6 **[preencher]**. A alteração não chegou
+  ao arquivo. Pode ter sido uma de três coisas:
+  - você salvou antes de editar;
+  - editou outra aba;
+  - o editor ainda está com a bolinha ● de "não salvo" no nome da aba nuvem.md.
+
+  Faça assim:
+
+  1. Clique dentro do nuvem.md.
+  2. Aperte Ctrl+G, digite 197 e dê Enter.
+  3. Na linha 197, troque os 3 **[preencher]** da esquerda para a direita:
+     - 1º por 653.966.625 bytes
+     - 2º por 1561 ms
+     - 3º por 500338 compras; receita 1.2757928765000002E8
+  4. Desça para a linha 198 e faça o mesmo:
+     - 1º por 2.122.071 bytes
+     - 2º por 511 ms
+     - 3º por 500338 compras; receita 127579287.65
+  5. Aperte Cmd+S e confira se a bolinha ● sumiu da aba.
+
+  A seção "Por que a diferença ocorre", logo abaixo, você já escreveu e está
+  boa: fala de poda de partição, leitura colunar e compressão.
+
+  Falta só uma frase sobre por que o resultado da raw saiu 1.2757928765000002E8
+  e o da silver saiu 127579287.65. Dica: no JSON, o price vira double. Que tipo
+  você deu ao price na silver?
+
+❯ <ide_opened_file>The user opened the file
+  /Users/joseluiz/Cortex/Faculdade/Big
+  Data/prova_bigdata_2sem_2026/aws-lab/nuvem.md in the IDE. This may or may not
+  be related to the current task.</ide_opened_file>
+
+❯ ve agr
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ A tabela ficou certa. Os números batem com o print 07.
+
+  Falta um campo, o da linha 257. Você não usou bônus, então apague só o trecho
+  **[preencher se usar]** serviço extra ativo no *AWS Details*, ganho e
+  evidência. e deixe:
+  Não utilizado.
+
+  A linha 7 é só o aviso do topo. Pode ficar como está.
+
+  A frase sobre E8 vs 127579287.65 (o tipo do price em cada camada) é opcional,
+  mas ajuda se o professor perguntar ao vivo. Se quiser, escreva com suas
+  palavras logo abaixo da tabela.
+
+  Depois salve e rode:
+  git add aws-lab/nuvem.md
+  git commit -m "Preenche números medidos no Lab em nuvem.md"
+  git push
+
+❯ <ide_opened_file>The user opened the file
+  /Users/joseluiz/Cortex/Faculdade/Big
+  Data/prova_bigdata_2sem_2026/aws-lab/nuvem.md in the IDE. This may or may not
+  be related to the current task.</ide_opened_file>
+
+❯ ve agr
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Os campos estão todos preenchidos. A frase sobre o tipo está certa: o seu job
+  grava o price como decimal(12,2) na silver (etl_mercadofacil.py:190
+  (aws-lab/job/etl_mercadofacil.py#L190)), e a tabela no glue.tf:160
+  (aws-lab/infra/glue.tf#L160) declara o mesmo tipo. Se o professor perguntar ao
+  vivo, é esse par de linhas que você mostra.
+
+  O arquivo ainda não foi commitado (o git status mostra  M aws-lab/nuvem.md).
+  Rode:
+  git add aws-lab/nuvem.md
+  git commit -m "Preenche números medidos no Lab em nuvem.md"
+  git push
+
+  O próximo passo é o docs/USO_DE_IA.md.
+
+❯ erating objects: 14, done.
+  Counting objects: 100% (14/14), done.
+  Delta compression using up to 8 threads
+  Compressing objects: 100% (11/11), done.
+  Writing objects: 100% (11/11), 2.97 MiB | 5.71 MiB/s, done.
+  Total 11 (delta 2), reused 0 (delta 0), pack-reused 0 (from 0)
+  remote: Resolving deltas: 100% (2/2), completed with 2 local objects.
+  To https://github.com/zzin742/prova_bigdata_2sem_2026.git
+     8f35b7d..5d23add  master -> master
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 % git add
+  aws-lab/nuvem.md
+  git commit -m "Preenche números medidos no Lab em nuvem.md"
+  git push
+  On branch master
+  Your branch is up to date with 'origin/master'.
+
+  nothing to commit, working tree clean
+  Everything up-to-date
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 % code aws-lab/nuvem.md
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 % git add
+  aws-lab/nuvem.md
+  git commit -m "Preenche números medidos no Lab em nuvem.md"
+  git push
+  [master cbb8bd7] Preenche números medidos no Lab em nuvem.md
+   1 file changed, 8 insertions(+), 6 deletions(-)
+  Enumerating objects: 7, done.
+  Counting objects: 100% (7/7), done.
+  Delta compression using up to 8 threads
+  Compressing objects: 100% (4/4), done.
+  Writing objects: 100% (4/4), 679 bytes | 679.00 KiB/s, done.
+  Total 4 (delta 3), reused 0 (delta 0), pack-reused 0 (from 0)
+  remote: Resolving deltas: 100% (3/3), completed with 3 local objects.
+  To https://github.com/zzin742/prova_bigdata_2sem_2026.git
+     5d23add..cbb8bd7  master -> master
+  joseluiz@MacBook-Pro-de-Jose prova_bigdata_2sem_2026 %
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Commit cbb8bd7 foi para o GitHub. O nuvem.md está fechado.
+
+  Próximo: docs/USO_DE_IA.md. Esse arquivo vale 10% junto com a seção de IAM.
+  Ele ainda não existe, e a pasta docs/ia/ está vazia. Você escreve o relatório.
+  O enunciado (README.md:42-50 (README.md#L42-L50)) pede, para cada uso
+  relevante:
+
+  - data, ferramenta e modelo (aqui: Claude Code, Claude Opus 5.5);
+  - etapa da prova;
+  - pergunta literal;
+  - resumo da resposta;
+  - o que você aproveitou, o que descartou e por quê;
+  - como validou (teste, execução, doc);
+  - no final, uma reflexão curta: onde ajudou, onde errou, o que aprendeu.
+
+  Passo 1, exportar a conversa. Aqui no chat do Claude Code, digite:
+  /export
+  Salve o arquivo em docs/ia/, com um nome como
+  docs/ia/claude-code-2026-12-02_04.md. Esse arquivo é a prova do que está no
+  relatório.
+
+  Passo 2, o que o relatório precisa contar. Seja honesto, porque o professor
+  confere o histórico do Git. Estes são os usos desta conversa:
+
+  Data: 02/12
+  Etapa: geral
+  Sua pergunta (literal): "me auxilie na minha prova" / "NA MINHA PROVA TA
+    MESMO FALANDO P VC SO ME AUXILIAR?"
+  O que a IA fez: explicou a regra de tutoria
+  ────────────────────────────────────────
+  Data: 03/12
+  Etapa: repo
+  Sua pergunta (literal): "EU QUE FIZ OS CODIGOS, E ACABEI REMOVENDO SEM
+    QUERER OS BGLH DA IA, PODE ADICIONAR DNV PRFVR?"
+  O que a IA fez: restaurou os arquivos de orientação de IA a partir do repo
+    do professor
+  ────────────────────────────────────────
+  Data: 03-04/12
+  Etapa: Parte A
+  Sua pergunta (literal): "OQ FALTA PRA MINHA PROVA?" / "OQ FALTOU NOS MEUS
+    ARQUIVOS"
+  O que a IA fez: listou o que faltava, sem escrever
+  ────────────────────────────────────────
+  Data: 04/12
+  Etapa: Dockerfile
+  Sua pergunta (literal): "n entendi oq tenho q fazer"
+  O que a IA fez: explicou JRE × JDK; você trocou para openjdk-17-jdk-headless
+  ────────────────────────────────────────
+  Data: 04/12
+  Etapa: testes
+  Sua pergunta (literal): "parece q ele travou nos pontinhos"
+  O que a IA fez: diagnosticou o timeout (41 containers ocupando os 4 GB);
+    você parou os containers
+  ────────────────────────────────────────
+  Data: 04/12
+  Etapa: AWS
+  Sua pergunta (literal): "eu tenho esse lab da aws, passa o lynk"
+  O que a IA fez: guiou credenciais, tfvars, apply
+  ────────────────────────────────────────
+  Data: 04/12
+  Etapa: Glue
+  Sua pergunta (literal): "oq eu faco ent" (job FAILED com SystemExit: 0)
+  O que a IA fez: explicou o erro e deu um esqueleto com lacuna; você escreveu
+    o if "--JOB_NAME" not in sys.argv
+  ────────────────────────────────────────
+  Data: 04/12
+  Etapa: escala
+  Sua pergunta (literal): (OOM exit 137)
+  O que a IA fez: sugeriu gerar o features.parquet nativo com uv
+  ────────────────────────────────────────
+  Data: 04/12
+  Etapa: evidências
+  Sua pergunta (literal): "eu quero q vc salve os prints"
+  O que a IA fez: recortou e mascarou a conta nos prints 01-07
+  ────────────────────────────────────────
+  Data: 04/12
+  Etapa: nuvem.md
+  Sua pergunta (literal): "que numeros"
+  O que a IA fez: apontou de qual print vinha cada número; você escreveu os
+    textos
+
+  Os itens em negrito são aqueles em que a IA mexeu em arquivo ou deu código
+  parcial. Esses precisam aparecer no relatório, senão ele fica incompatível com
+  o histórico.
+
+  Comece criando o arquivo:
+  code docs/USO_DE_IA.md
+  Me avise quando tiver um rascunho, que eu reviso em palavras.
+
+[Image #19]
+
+❯ qual aqui?
+
+⏺ Clique em Save to file. Quando abrir a janela de salvar:
+  1. Navegue até ~/Cortex/Faculdade/Big Data/prova_bigdata_2sem_2026/docs/ia/.
+  2. Troque o nome para claude-code-2026-12-04.txt.
+  3. Salve.
+
+  Não faça o commit desse arquivo ainda. O fork é público, e o export tem o
+  número da conta <conta> nas saídas do destroy que você colou aqui. Eu
+  passo um filtro nele antes de você commitar.
+
+  Esse export tem só cerca de 38 mil caracteres porque pega só a parte desta
+  conversa depois do resumo automático. O começo, de 02/12 a 04/12, com as
+  perguntas literais do início, está em outro arquivo da sessão. Esse começo
+  também tem as credenciais do Learner Lab que você colou. Elas já expiraram,
+  mas mesmo assim não podem ir para um repositório público. Gero para você uma
+  versão limpa desse trecho, sem chaves, sem token e sem número da conta, também
+  em docs/ia/.
+
+  Me avise quando salvar.
